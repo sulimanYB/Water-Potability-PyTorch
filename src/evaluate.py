@@ -64,4 +64,8 @@ def evaluate_model(model, data_loader, threshold=0.5):
     print("\nConfusion Matrix:")
     print(results["confusion_matrix"])
 
+    # Retain labels and probabilities for further evaluation
+    results["labels"] = all_labels
+    results["probabilities"] = all_probabilities
+
     return results

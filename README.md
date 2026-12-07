@@ -1,21 +1,14 @@
 # Water Potability Prediction using PyTorch
 
-A deep learning project investigating the prediction of water potability from physicochemical measurements using fully connected neural networks implemented in PyTorch.
+This project investigates water potability classification using
+fully connected neural networks implemented in PyTorch. It compares
+the effects of batch normalisation, dropout and weight decay on
+model performance and generalisation.
 
-The project demonstrates an end-to-end machine learning workflow, including data preparation, custom PyTorch datasets, neural network development, regularisation, model comparison, early stopping and independent test evaluation.
+## Dataset
 
-## 1. Project Objectives
-
-- Develop a binary classifier to predict water potability.
-- Implement custom `Dataset` classes and PyTorch `DataLoader` objects.
-- Build deep neural networks using `nn.Module`.
-- Compare batch normalisation, dropout and weight decay.
-- Implement reusable training and evaluation functions.
-- Evaluate model generalisation using a held-out test dataset.
-
-## 2. Dataset
-
-The dataset contains nine physicochemical water measurements:
+The [Water Quality and Potability dataset](https://www.kaggle.com/datasets/uom190346a/water-quality-and-potability)
+contains 3,276 observations and nine physicochemical measurements:
 
 - pH
 - Hardness
@@ -29,74 +22,133 @@ The dataset contains nine physicochemical water measurements:
 
 The target variable, `Potability`, is binary:
 
-- `0`: Not potable
+- `0`: Non-potable
 - `1`: Potable
 
-**Dataset partitioning**
+![Target Distribution](images/target_distribution.png)
+
+### Exploratory Data Analysis
+
+The exploratory analysis examines missing values, class imbalance,
+feature distributions and correlations.
+
+![Feature Distributions](images/feature_distributions.png)
+
+![Correlation Matrix](images/correlation_matrix.png)
+
+Individual features show weak linear correlations with potability,
+and their distributions overlap considerably between the two classes.
+
+### Data Preparation
+
+The dataset is divided using a stratified 70/15/15 split.
 
 | Dataset | Samples |
 |---|---:|
-| Training | 1,206 |
-| Validation | 302 |
-| Test | 503 |
-| Total | 2,011 |
+| Training | 2,293 |
+| Validation | 491 |
+| Test | 492 |
+| Total | 3,276 |
 
-The supplied data contained no missing values, and the features appeared to be previously scaled. The original preprocessing and scaling procedure has not been independently verified.
+Missing values are handled using median imputation, followed by
+feature standardisation. Both transformations are fitted on the
+training set only to prevent data leakage.
 
-## 3. Neural Network Architectures
+A custom PyTorch Dataset and DataLoaders are used to prepare
+mini-batches for training and evaluation.
 
-Four model configurations were investigated:
+## Neural Network Architectures
+
+Four model configurations are compared:
 
 | Model | Configuration |
 |---|---|
 | Baseline DNN | 9 → 64 → 32 → 1, ReLU |
-| BatchNorm DNN | Baseline architecture with batch normalisation |
+| BatchNorm DNN | Baseline with batch normalisation |
 | BatchNorm + Dropout | Batch normalisation and dropout (p = 0.2) |
-| DNN + Weight Decay | Baseline architecture with weight decay of 0.001 |
+| Weight Decay | Baseline with weight decay of 0.001 |
 
-All models used binary cross-entropy with logits (`BCEWithLogitsLoss`) and the Adam optimiser, with a learning rate of 0.001.
+All models use the same training configuration:
 
-Training used mini-batches of 32 samples, up to 50 epochs, and early stopping with a patience of seven epochs.
+- Loss function: BCEWithLogitsLoss
+- Optimiser: Adam
+- Learning rate: 0.001
+- Batch size: 32
+- Maximum epochs: 50
+- Early stopping patience: 7
+- Random seed: 42
 
-## 4. Validation Results
+The model weights corresponding to the lowest validation loss
+are restored after training.
+
+## Validation Results
+
+A majority-class dummy classifier is included as a benchmark.
 
 | Model | Accuracy | Macro F1 | ROC-AUC |
 |---|---:|---:|---:|
-| Baseline DNN | 0.6821 | 0.6248 | 0.6874 |
-| BatchNorm DNN | 0.6854 | 0.6178 | 0.6909 |
-| BatchNorm + Dropout | 0.6689 | 0.6068 | 0.6967 |
-| DNN + Weight Decay | 0.6523 | 0.5804 | 0.6626 |
+| Dummy classifier | 0.6110 | 0.3793 | — |
+| Baseline DNN | 0.6802 | 0.6225 | 0.6714 |
+| BatchNorm DNN | 0.6680 | 0.6004 | 0.6748 |
+| BatchNorm + Dropout | 0.6599 | 0.5970 | 0.6666 |
+| Weight Decay | 0.6721 | 0.6114 | 0.6710 |
 
 ![Model Comparison](images/model_comparison.png)
 
 ![Validation Loss Comparison](images/validation_loss_comparison.png)
 
-The BatchNorm model was selected for final evaluation because it produced the fewest false-safe predictions on the validation set at the predefined 0.5 classification threshold.
+The baseline DNN achieved the highest validation Macro F1 and
+accuracy. Batch normalisation, dropout and weight decay did not
+improve classification performance under the configurations tested.
 
-## 5. Final Test Results
+### Decision Threshold
 
-The selected model was evaluated on 503 held-out test samples.
+Classification thresholds were compared using validation data.
+
+| Threshold | Macro F1 | False Positives |
+|---|---:|---:|
+| 0.45 | 0.6368 | 64 |
+| 0.50 | 0.6225 | 37 |
+| 0.60 | 0.5468 | 17 |
+| 0.70 | 0.4929 | 4 |
+
+Although a threshold of 0.45 achieved the highest Macro F1,
+it increased the number of non-potable samples incorrectly
+classified as potable.
+
+The default threshold of 0.50 was retained for final evaluation.
+
+## Test Results
+
+The selected baseline DNN was evaluated on 492 held-out samples.
 
 | Metric | Result |
 |---|---:|
-| Accuracy | 65.61% |
-| Macro F1-score | Approximately 0.60 |
-| ROC-AUC | 0.6685 |
+| Accuracy | 68.90% |
+| Precision (potable) | 0.66 |
+| Recall (potable) | 0.42 |
+| F1 (potable) | 0.51 |
+| Macro F1 | 0.64 |
+| ROC-AUC | 0.6943 |
 
-**Confusion matrix**
+### Confusion Matrix
 
-| Actual / Predicted | Not Potable | Potable |
+| Actual / Predicted | Non-potable | Potable |
 |---|---:|---:|
-| Not Potable | 256 | 41 |
-| Potable | 132 | 74 |
+| Non-potable | 259 | 41 |
+| Potable | 112 | 80 |
 
-The results indicate moderate predictive discrimination. In particular, 41 non-potable samples were incorrectly classified as potable.
+![ROC Curve](images/roc_curve.png)
 
-## 6. Project Structure
+The model shows moderate predictive discrimination. However,
+41 non-potable samples were incorrectly classified as potable.
+
+## Project Structure
 
 ```text
 Water-Potability-PyTorch/
 ├── data/
+│   └── water_potability.csv
 ├── notebooks/
 │   ├── 01_data_exploration.ipynb
 │   └── 02_model_comparison.ipynb
@@ -106,42 +158,39 @@ Water-Potability-PyTorch/
 │   ├── train.py
 │   └── evaluate.py
 ├── models/
-│   ├── baseline_dnn.pt
-│   ├── final_batchnorm_dnn.pt
+│   ├── final_model.pt
+│   ├── preprocessing.joblib
 │   └── final_test_metrics.json
 ├── images/
-│   ├── model_comparison.png
-│   └── validation_loss_comparison.png
+├── .gitignore
+├── requirements.txt
 └── README.md
 ```
 
-## 7. Technologies
+## Running the Project
 
-- Python
-- PyTorch
-- pandas and NumPy
-- scikit-learn
-- Matplotlib
-- Jupyter Notebook
-- VS Code
+Install the required dependencies:
 
-## 8. Key Findings
+```bash
+pip install -r requirements.txt
+```
 
-- The baseline DNN achieved competitive classification performance despite its relatively simple architecture.
-- Batch normalisation accelerated optimisation but did not consistently improve generalisation.
-- Dropout changed training behaviour but did not improve classification performance at the selected threshold.
-- Weight decay did not improve performance with the configuration tested.
-- Early stopping helped prevent retaining models from later, poorer-performing epochs.
-- Model architecture and classification threshold should be selected according to appropriate validation objectives.
+Open and execute the notebooks in the following order:
 
-## 9. Limitations
+1. `01_data_exploration.ipynb`
+2. `02_model_comparison.ipynb`
 
-The dataset is relatively small, and the models demonstrate limited predictive discrimination. The supplied preprocessing procedure has not been fully verified, and model comparisons were based on a single controlled random seed.
+The second notebook trains and evaluates the models, generates
+the comparison plots and saves the selected model and fitted
+preprocessing objects.
 
-These results are intended for educational and experimental machine learning purposes only. **The models must not be used to determine whether drinking water is safe for human consumption.**
+## Limitations
 
-## 10. Future Work
+The dataset is relatively small, and the experiments are based
+on a single random seed. Repeated experiments and comparisons
+with classical machine learning models would provide a more
+comprehensive assessment.
 
-Potential improvements include repeated experiments across different random seeds, comparisons with classical machine learning models, additional hyperparameter tuning and further investigation of feature importance.
-
-The final test dataset should remain reserved for independent evaluation rather than further model tuning.
+This project is intended for experimental machine learning
+purposes only. The model must not be used to determine whether
+water is safe for human consumption.
